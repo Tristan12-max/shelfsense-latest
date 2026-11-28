@@ -1,0 +1,321 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function directoryPath(uid) {
+      return /databases/$(database)/documents/userDirectory/$(uid);
+    }
+
+    function hasDirectory() {
+      return signedIn() && exists(directoryPath(request.auth.uid));
+    }
+
+    function currentDirectory() {
+      return get(directoryPath(request.auth.uid)).data;
+    }
+
+    function activeInStore(storeId) {
+      return hasDirectory()
+        && currentDirectory().status == 'Active'
+        && currentDirectory().storeId == storeId;
+    }
+
+    function currentRole() {
+      return currentDirectory().role;
+    }
+
+    function isStoreOwner(storeId) {
+      return activeInStore(storeId) && currentRole() == 'Store Owner';
+    }
+
+    function canManageSales(storeId) {
+      return activeInStore(storeId) && currentRole() in ['Store Owner', 'Manager', 'Admin'];
+    }
+
+   function canAdjustStock(storeId) {
+  return activeInStore(storeId) && currentRole() in ['Store Owner', 'Manager', 'Admin', 'Employee'];
+}
+
+    function canManageSettings(storeId) {
+      return activeInStore(storeId) && currentRole() in ['Store Owner', 'Admin'];
+    }
+
+    function canManageCategories(storeId) {
+      return activeInStore(storeId) && currentRole() in ['Store Owner', 'Manager', 'Admin'];
+    }
+
+    function canDeleteProducts(storeId) {
+      return activeInStore(storeId) && currentRole() in ['Store Owner', 'Admin'];
+    }
+
+    function quantityChanged() {
+      return request.resource.data.quantity != resource.data.quantity;
+    }
+
+    function validNewOwnerDirectory(uid) {
+      return request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.storeId == 'store-' + uid
+        && request.resource.data.role == 'Store Owner'
+        && request.resource.data.status == 'Active';
+    }
+
+    function validStaffDirectoryCreate(uid) {
+      return request.resource.data.uid == uid
+        && request.resource.data.role in ['Employee', 'Manager']
+        && request.resource.data.status in ['Active', 'Inactive']
+        && isStoreOwner(request.resource.data.storeId);
+    }
+
+    function validOwnerSelfDirectoryUpdate(uid) {
+      return request.auth.uid == uid
+        && resource.data.role == 'Store Owner'
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.storeId == resource.data.storeId
+        && request.resource.data.role == 'Store Owner'
+        && request.resource.data.status == 'Active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email']);
+    }
+
+    function validStaffDirectoryUpdate(uid) {
+      return request.auth.uid != uid
+        && isStoreOwner(resource.data.storeId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.storeId == resource.data.storeId
+        && request.resource.data.role in ['Employee', 'Manager']
+        && request.resource.data.status in ['Active', 'Inactive']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'role', 'status']);
+    }
+
+    function matchingMovementAfter(storeId, productId) {
+      let movementPath = /databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId);
+      let movement = getAfter(movementPath).data;
+      return request.resource.data.keys().hasAll(['lastMovementId'])
+        && movement.productId == productId
+        && movement.createdBy == request.auth.uid
+        && movement.quantityBefore == resource.data.quantity
+        && movement.quantityAfter == request.resource.data.quantity
+        && movement.quantityDelta == request.resource.data.quantity - resource.data.quantity
+        && (
+          (movement.type in ['sale', 'restock'] && activeInStore(storeId))
+          || (movement.type == 'sale_void' && canManageSales(storeId))
+          || (movement.type == 'adjustment' && canAdjustStock(storeId))
+        );
+    }
+
+    function validOpeningProductCreate(storeId, productId) {
+      let movementPath = /databases/$(database)/documents/stores/$(storeId)/stockMovements/$(request.resource.data.lastMovementId);
+      let movement = getAfter(movementPath).data;
+      return request.resource.data.keys().hasAll(['lastMovementId'])
+        && movement.type == 'opening_stock'
+        && movement.productId == productId
+        && movement.createdBy == request.auth.uid
+        && movement.quantityBefore == 0
+        && movement.quantityAfter == request.resource.data.quantity
+        && movement.quantityDelta == request.resource.data.quantity;
+    }
+
+    function validProductCreate(storeId, productId) {
+      return request.resource.data.quantity is number
+        && request.resource.data.quantity >= 0
+        && (
+          (request.resource.data.quantity == 0 && !request.resource.data.keys().hasAny(['lastMovementId']))
+          || (request.resource.data.quantity > 0 && validOpeningProductCreate(storeId, productId))
+        );
+    }
+
+    function validSaleMovement() {
+      return request.resource.data.quantityDelta < 0
+        && request.resource.data.orderId is string;
+    }
+
+    function validSaleVoidMovement() {
+      return request.resource.data.quantityDelta > 0
+        && request.resource.data.orderId is string;
+    }
+
+    function validAdjustmentMovement(storeId) {
+      return canAdjustStock(storeId)
+        && request.resource.data.quantityDelta != 0
+        && request.resource.data.reasonCode in ['damaged', 'expired', 'shrinkage', 'count']
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 4;
+    }
+
+    function validMovementCreate(storeId, movementId) {
+      return request.resource.data.id == movementId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.productId is string
+        && request.resource.data.quantityBefore is number
+        && request.resource.data.quantityAfter is number
+        && request.resource.data.quantityDelta is number
+        && request.resource.data.quantityBefore >= 0
+        && request.resource.data.quantityAfter >= 0
+        && request.resource.data.quantityAfter - request.resource.data.quantityBefore == request.resource.data.quantityDelta
+        && (
+          (request.resource.data.type == 'sale' && activeInStore(storeId) && validSaleMovement())
+          || (request.resource.data.type in ['restock', 'opening_stock'] && activeInStore(storeId) && request.resource.data.quantityDelta > 0)
+          || (request.resource.data.type == 'sale_void' && canManageSales(storeId) && validSaleVoidMovement())
+          || (request.resource.data.type == 'adjustment' && validAdjustmentMovement(storeId))
+        );
+    }
+
+    match /userDirectory/{uid} {
+      allow get: if signedIn() && (
+        request.auth.uid == uid
+        || (resource != null && isStoreOwner(resource.data.storeId))
+      );
+      allow list: if false;
+
+      // New owners may only bootstrap the deterministic store bound to their UID.
+      // Staff directory records may only be created by that store's active owner.
+      allow create: if signedIn() && (
+        validNewOwnerDirectory(uid)
+        || validStaffDirectoryCreate(uid)
+      );
+
+      allow update: if signedIn() && (
+        validOwnerSelfDirectoryUpdate(uid)
+        || validStaffDirectoryUpdate(uid)
+      );
+
+      allow delete: if signedIn()
+        && request.auth.uid == uid
+        && resource.data.role == 'Store Owner';
+    }
+
+        match /stores/{storeId}/meta/{documentId} {
+      allow read: if activeInStore(storeId);
+
+      allow create: if documentId == 'info'
+        && isStoreOwner(storeId)
+        && request.resource.data.id == storeId
+        && (
+          !request.resource.data.keys().hasAny(['ownerUid'])
+          || request.resource.data.ownerUid == request.auth.uid
+        );
+
+      allow update: if documentId == 'info'
+        && canManageSettings(storeId)
+        && request.resource.data.id == resource.data.id
+        && (
+          !resource.data.keys().hasAny(['ownerUid'])
+          || request.resource.data.ownerUid == resource.data.ownerUid
+        );
+
+      allow delete: if isStoreOwner(storeId);
+    }
+
+    match /stores/{storeId}/users/{uid} {
+      allow read: if activeInStore(storeId);
+
+      allow create: if isStoreOwner(storeId)
+        && request.resource.data.id == uid
+        && request.resource.data.authUid == uid
+        && request.resource.data.storeId == storeId
+        && (
+          (uid == request.auth.uid && request.resource.data.role == 'Store Owner')
+          || (uid != request.auth.uid && request.resource.data.role in ['Employee', 'Manager'])
+        );
+
+      allow update: if (
+        isStoreOwner(storeId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.authUid == resource.data.authUid
+        && request.resource.data.storeId == resource.data.storeId
+        && (
+          (uid == request.auth.uid && request.resource.data.role == 'Store Owner')
+          || (uid != request.auth.uid && request.resource.data.role in ['Employee', 'Manager'])
+        )
+      ) || (
+        activeInStore(storeId)
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarKey', 'lastActive'])
+      );
+
+      allow delete: if isStoreOwner(storeId);
+    }
+
+    match /stores/{storeId}/products/{productId} {
+      allow read: if activeInStore(storeId);
+      allow create: if activeInStore(storeId) && validProductCreate(storeId, productId);
+      allow update: if activeInStore(storeId)
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity >= 0
+        && (
+          (!quantityChanged() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMovementId']))
+          || (quantityChanged() && matchingMovementAfter(storeId, productId))
+        );
+      allow delete: if canDeleteProducts(storeId) && resource.data.quantity == 0;
+    }
+
+    match /stores/{storeId}/orders/{orderId} {
+      allow read: if activeInStore(storeId);
+      allow create: if activeInStore(storeId)
+        && request.resource.data.id == orderId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'completed';
+      allow update: if canManageSales(storeId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt', 'cancelledBy', 'cancelledByName']);
+      allow delete: if isStoreOwner(storeId);
+    }
+
+    // Append-only audit trail. Each movement must be tied to the product's
+    // post-transaction quantity and lastMovementId in the same atomic commit.
+    match /stores/{storeId}/stockMovements/{movementId} {
+      allow read: if activeInStore(storeId);
+      allow create: if activeInStore(storeId) && validMovementCreate(storeId, movementId);
+      allow update, delete: if false;
+    }
+
+   match /stores/{storeId}/state/{documentId} {
+  allow read: if activeInStore(storeId);
+
+  allow create: if activeInStore(storeId) && (
+    canManageCategories(storeId)
+    || (
+      currentRole() == 'Employee'
+      && documentId == 'app'
+      && request.resource.data.keys().hasOnly([
+        'folders',
+        'readAlerts',
+        'clearedAlerts',
+        'reviewedAlerts',
+        'updatedAt'
+      ])
+      && request.resource.data.folders is list
+    )
+  );
+
+  allow update: if activeInStore(storeId) && (
+    canManageCategories(storeId)
+    || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'readAlerts',
+      'clearedAlerts',
+      'reviewedAlerts',
+      'updatedAt'
+    ])
+    || (
+      currentRole() == 'Employee'
+      && documentId == 'app'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'folders',
+        'updatedAt'
+      ])
+      && request.resource.data.folders is list
+      && resource.data.folders is list
+      && request.resource.data.folders.hasAll(resource.data.folders)
+      && request.resource.data.folders.size() > resource.data.folders.size()
+    )
+  );
+
+  allow delete: if isStoreOwner(storeId);
+}
+  }
+}

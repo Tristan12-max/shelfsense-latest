@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShelfSense — Inventory Management</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+<link rel="stylesheet" href="./css/shelfsense.css">
+<!-- Leaflet Map CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="./config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
+<script src="./js/theme-init.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
+<div class="app-loading" id="appLoading" role="status" aria-live="polite" aria-busy="true">
+  <div class="app-loading-card">
+    <div class="app-loading-spinner" aria-hidden="true"></div>
+    <strong id="appLoadingTitle">Starting ShelfSense…</strong>
+    <span id="appLoadingMessage">Checking your secure session and store data.</span>
+    <button class="btn primary" id="appReloadBtn" type="button" hidden>Reload ShelfSense</button>
+  </div>
+</div>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <button class="collapse-btn" id="collapseBtn" aria-label="Collapse sidebar">‹</button>
+    <div class="brand">
+      <div class="brandmark">
+        <img src="/assets/shelfsense-logo.jpg" alt="ShelfSense logo">
+      </div>
+      <div class="brandtext">
+        <strong>ShelfSense</strong>
+        <span>Inventory Management</span>
+      </div>
+    </div>
+    <button class="profile" id="sidebarProfileCard" type="button" aria-label="Open profile" aria-haspopup="dialog" aria-expanded="false">
+      <div class="avatar" id="sidebarProfileAvatar">SO</div>
+      <div class="profile-copy"><strong id="sidebarProfileName">Nirmal Retail Store</strong><span id="sidebarProfileRole">Store Owner</span></div>
+      <span class="profile-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 7 6 5-6 5"/></svg></span>
+    </button>
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-page="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span><span class="nav-label">Dashboard</span></button>
+      <button class="nav-item" data-page="inventory"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/></svg></span><span class="nav-label">Inventory</span></button>
+      <button class="nav-item" data-page="orders"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><path d="M16 16h.01"/></svg></span><span class="nav-label">Sales</span></button>
+      <button class="nav-item" data-page="alerts"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.8 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><span class="nav-label">Alerts</span></button>
+      <button class="nav-item" data-page="forecast"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 5-5 4 4 7-8"/><path d="M15 7h5v5"/></svg></span><span class="nav-label">Demand Forecast</span></button>
+      <button class="nav-item" data-page="reports"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8v8M12 8v8M16 8v8"/></svg></span><span class="nav-label">Reports</span></button>
+      <button class="nav-item" data-page="settings"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88L4.2 6.66l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 .6 1 1.7 1.7 0 0 0 1.1.4h.1v4h-.1a1.7 1.7 0 0 0-1.7.6Z"/></svg></span><span class="nav-label">Settings</span></button>
+    </nav>
+    <button class="employee-sidebar-logout" id="employeeSidebarLogout" type="button" aria-label="Logout" title="Logout">
+      <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></span>
+      <span class="nav-label">Logout</span>
+    </button>
+  </aside>
+  <div class="mobile-overlay" id="mobileOverlay"></div>
+
+  <main class="main" id="mainContent" tabindex="-1">
+    <header class="topbar">
+      <button class="icon-btn mobile-menu" id="mobileMenuBtn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <label class="search" aria-label="Global search"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="globalSearch" placeholder="Search products..." /><button class="search-scan-btn" id="openProductScannerBtn" type="button" aria-label="Scan product" title="Scan product"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3"></path><path d="M16 3h3a2 2 0 0 1 2 2v3"></path><path d="M21 16v3a2 2 0 0 1-2 2h-3"></path><path d="M8 21H5a2 2 0 0 1-2-2v-3"></path><path d="M6 12h12"></path></svg></button></label>
+      <button class="sync-status online" id="syncStatus" type="button" aria-live="polite" aria-label="Cloud connection status. Click to refresh" title="Cloud connection status"><span class="sync-status-dot" aria-hidden="true"></span><span id="syncStatusText">Online</span></button>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg></button>
+      <button class="icon-btn" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="badge" id="bellBadge">0</span></button>
+    </header>
+
+    <section class="content">
+      <div class="page active" id="page-dashboard">
+        <div class="metrics">
+          <div class="card metric"><div class="metric-icon">▦</div><div><div class="metric-value" id="mProducts">0</div><div class="metric-label">Total Products</div></div></div>
+          <div class="card metric"><div class="metric-icon">≡</div><div><div class="metric-value" id="mOrders">0</div><div class="metric-label">Total Sales / Orders</div></div></div>
+          <div class="card metric"><div class="metric-icon">↗</div><div><div class="metric-value" id="mStock">0</div><div class="metric-label">Total Stock</div></div></div>
+          <div class="card metric warn"><div class="metric-icon">△</div><div><div class="metric-value" id="mLow">0</div><div class="metric-label">Low / Out of Stock</div></div></div>
+        </div>
+        <div class="dashboard-mid">
+          <div class="card section-card">
+            <div class="section-title">Customers / Users</div>
+            <div class="metric-icon">♟</div>
+            <div class="users-number" id="dashboardUsers">0</div>
+            <div class="muted" id="dashboardUsersLabel">Active system user accounts</div>
+          </div>
+          <div class="card section-card">
+            <div class="section-title">Inventory Values</div>
+            <div class="donut-wrap">
+              <div class="donut" id="inventoryDonut" aria-label="Inventory units chart">
+                <svg id="inventoryDonutSvg" viewBox="0 0 120 120" role="img"></svg>
+                <div class="donut-center" id="inventoryDonutCenter">0%</div>
+                <div class="dashboard-tooltip" id="donutTooltip" role="status" aria-live="polite"></div>
+              </div>
+              <div class="legend">
+                <div class="legend-row"><span class="swatch"></span><span id="remainingLegend">Remaining / Total units — 0%</span></div>
+                <div class="legend-row"><span class="swatch light"></span><span id="soldLegend">Sold units — 0%</span></div>
+                <div class="muted" id="inventoryValuePeriod">Based on completed sales in the selected period</div>
+              </div>
+            </div>
+          </div>
+          <div class="card section-card">
+            <div class="section-title">Top 10 Products by Sales</div>
+            <div class="rank-list" id="rankList"></div>
+          </div>
+        </div>
+        <div class="card sales-card">
+          <div class="chart-head">
+            <div class="section-title" style="margin:0">Sales Performance</div>
+            <div class="range-tabs" id="dashboardRangeTabs">
+              <button data-range="7d">7 days</button>
+              <button data-range="30d">30 days</button>
+              <button data-range="6m" class="active">6 months</button>
+              <button data-range="year">This year</button>
+            </div>
+          </div>
+          <div class="line-chart" id="salesPerformanceChart">
+            <svg id="salesPerformanceSvg" viewBox="0 0 800 250" preserveAspectRatio="none" aria-label="Sales performance chart"></svg>
+            <div class="dashboard-chart-empty" id="salesPerformanceEmpty" hidden></div>
+            <div class="dashboard-chart-loading" id="dashboardChartLoading" hidden></div>
+            <div class="dashboard-tooltip" id="salesPerformanceTooltip" role="status" aria-live="polite"></div>
+          </div>
+          <div class="sales-chart-legend" id="salesChartLegend">
+            <span><i class="sales-line"></i>Sales Revenue</span>
+            <span><i class="cost-line"></i>Cost</span>
+            <span><i class="profit-line"></i>Profit</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="page-inventory">
+        <div class="inventory-top"><div class="toggle"><button id="folderViewBtn" class="active">▤</button><button id="listViewBtn">▦</button></div><button class="btn" id="stockActivityBtn">↺ Stock Activity</button><button class="btn" id="addFolderBtn">▣ Add Folder</button><button class="btn primary" id="addProductBtn">＋ Add Product</button></div>
+        <div id="inventoryFolderView"><div class="folder-grid" id="folderGrid"></div></div>
+        <div id="inventoryListView" style="display:none"><div class="filters-row"><label class="page-search">⌕<input id="productSearch" placeholder="Search products..." /></label><div class="chips" id="statusChips"><button class="chip active" data-filter="all">All</button><button class="chip" data-filter="normal">Normal</button><button class="chip" data-filter="low">Low</button><button class="chip" data-filter="critical">Critical</button><button class="chip" data-filter="expiring">Expiring</button><button class="chip" data-filter="expired">Expired</button></div></div><div class="card table-wrap"><table class="table"><thead><tr><th>Product Name</th><th>Price</th><th>Cost</th><th>Profit</th><th>Qty</th><th>Min Qty</th><th>Expiration</th><th>Status</th><th>Actions</th></tr></thead><tbody id="inventoryTable"></tbody></table></div></div>
+      </div>
+
+      <div class="page" id="page-orders">
+        <div class="sales-page-head">
+          <div><h2>Sales &amp; Orders</h2><p>Record completed sales and keep inventory quantities in sync automatically.</p></div>
+          <button class="btn primary" id="recordSaleBtn">＋ Record Sale</button>
+        </div>
+        <div class="sales-summary-grid">
+          <div class="card sales-summary-card"><span>Completed Sales</span><strong id="salesSummaryTransactions">0</strong></div>
+          <div class="card sales-summary-card"><span>Units Sold</span><strong id="salesSummaryUnits">0</strong></div>
+          <div class="card sales-summary-card"><span>Revenue</span><strong id="salesSummaryRevenue">₱0.00</strong></div>
+        </div>
+        <div class="card orders-card">
+          <div class="tabs" id="orderTabs"><button class="tab active" data-tab="all">All</button><button class="tab" data-tab="completed">Completed</button><button class="tab" data-tab="cancelled">Cancelled</button></div>
+          <div class="filters-row"><label class="page-search">⌕<input id="orderSearch" placeholder="Search sale ID or product..." /></label><input class="input" type="date" id="orderDateFrom" aria-label="Sales date from"><input class="input" type="date" id="orderDateTo" aria-label="Sales date to"><button class="btn small" type="button" id="clearOrderFiltersBtn">Clear</button></div>
+          <div class="table-wrap"><table class="table"><thead><tr><th>S No.</th><th>Sale ID</th><th>Products</th><th>Total</th><th>Units</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody id="ordersTable"></tbody></table></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-alerts">
+        <div class="toolbar"><button class="btn" id="markAllReviewedBtn">Mark all reviewed</button></div>
+        <div class="alert-summaries" id="alertSummaries"></div><div class="alert-groups" id="alertGroups"></div>
+      </div>
+
+      <div class="page" id="page-forecast">
+        <div class="forecast-controls">
+          <select class="select" id="forecastProduct" aria-label="Select product"></select>
+          <select class="select" id="forecastRange" aria-label="Select forecast history range">
+            <option value="4">Last 4 weeks</option>
+            <option value="8" selected>Last 8 weeks</option>
+            <option value="12">Last 12 weeks</option>
+            <option value="26">Last 6 months</option>
+            <option value="52">Last 12 months</option>
+          </select>
+        </div>
+        <div class="forecast-grid">
+          <div class="card section-card">
+            <div class="section-title">Historical Sales &amp; Forecast</div>
+            <div class="forecast-chart" id="forecastChart">
+              <svg id="forecastSvg" viewBox="0 0 800 330" preserveAspectRatio="none" aria-label="Historical sales and demand forecast chart"></svg>
+              <div class="forecast-empty" id="forecastEmpty" hidden></div>
+              <div class="forecast-tooltip" id="forecastTooltip" role="status" aria-live="polite"></div>
+              <div class="forecast-skeleton" id="forecastSkeleton" hidden>
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <div class="forecast-legend" id="forecastLegend">
+              <span><i class="actual-line"></i>Actual Sales</span>
+              <span><i class="forecast-line"></i>Forecast</span>
+            </div>
+            <div class="forecast-accuracy" id="forecastAccuracy"></div>
+            <div class="disclaimer">Forecasts are estimates based on historical sales data and should support—not replace—store-owner judgment.</div>
+          </div>
+          <div>
+            <div class="kpi-grid">
+              <div class="card kpi"><div class="muted">Predicted demand</div><div class="v forecast-kpi-value" id="predDemand">—</div><div class="forecast-kpi-note">Next week</div></div>
+              <div class="card kpi"><div class="muted">Recommended restock</div><div class="v forecast-kpi-value" id="restockQty">—</div><div class="forecast-kpi-note" id="restockNote"></div></div>
+              <div class="card kpi"><div class="muted">Average sales</div><div class="v forecast-kpi-value" id="avgSales">—</div><div class="forecast-kpi-note">Units per week</div></div>
+              <div class="card kpi"><div class="muted">Trend</div><div class="v forecast-kpi-value" id="trendValue">—</div><div class="forecast-kpi-note" id="trendLabel"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="page-reports">
+       <div class="reports-page-head">
+  <div>
+    <h2>Reports</h2>
+    <p>Review store performance, inventory health, and audited stock activity.</p>
+  </div>
+
+  <div class="reports-actions">
+
+    <div class="reports-period-inline">
+      <label for="reportRange">Report period</label>
+      <select class="select" id="reportRange" aria-label="Report period"
+        title="Applies to sales and stock-activity reports.">
+        <option value="7d">Last 7 days</option>
+        <option value="30d" selected>Last 30 days</option>
+        <option value="90d">Last 90 days</option>
+        <option value="year">This year</option>
+        <option value="all">All time</option>
+      </select>
+    </div>
+
+    <button class="btn" id="exportCsvAll">
+      Export CSV
+    </button>
+
+    <button class="btn primary" id="exportPdfAll">
+      Export PDF
+    </button>
+
+  </div>
+</div>
+        <div class="report-summary-grid">
+          <div class="card report-summary-card"><span>Inventory Cost Value</span><strong id="reportInventoryCost">₱0.00</strong></div>
+          <div class="card report-summary-card"><span>Inventory Retail Value</span><strong id="reportInventoryRetail">₱0.00</strong></div>
+          <div class="card report-summary-card"><span>Revenue in Period</span><strong id="reportPeriodRevenue">₱0.00</strong></div>
+          <div class="card report-summary-card"><span>Gross Profit in Period</span><strong id="reportPeriodProfit">₱0.00</strong></div>
+        </div>
+        <div class="reports-grid" id="reportsGrid"></div>
+      </div>
+
+      <div class="page" id="page-settings">
+        <div class="settings-save"><button class="btn primary" id="saveSettingsBtn">Save Changes</button></div>
+        <div class="card settings-form"><div class="field"><label>Store Name</label><input id="storeName" value="Nirmal Retail Store"></div><div class="field"><label>Store Location</label><input id="storeLocation" value="Catbalogan City, Samar"></div><div class="field"><label>Low-stock notification</label><select id="lowStockSetting"><option>Enabled</option><option>Disabled</option></select></div><div class="field"><label>Expiry alert window</label><select id="expiryWindow"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option></select></div><div class="field"><label>Default forecasting method</label><select id="forecastMethodSetting"><option value="weighted">Weighted Moving Average</option><option value="moving">Moving Average</option><option value="linear">Linear Trend</option></select></div><div class="field"><label>Theme</label><select id="themeSelect"><option>System</option><option>Light</option><option>Dark</option></select></div></div>
+        <div class="card account-card user-management-card"><div><h3>User Management</h3><p>Manage employee accounts, roles, and access.</p></div><button class="btn" id="manageUsersBtn">Manage Users</button></div>
+        <div class="users-panel" id="usersPanel" aria-hidden="true"><div class="users-toolbar"><button class="btn primary" id="addUserBtn">＋ Add Employee</button></div><div class="card table-wrap"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last Active</th><th>Actions</th></tr></thead><tbody id="usersTable"></tbody></table></div></div>
+        <div class="card data-reliability-card" id="dataReliabilityCard">
+          <div class="data-reliability-head"><div><h3>Data &amp; Reliability</h3><p>Check local data integrity, refresh the cloud cache, or export a Store Owner backup snapshot.</p></div><span class="data-health-pill" id="dataHealthStatus">Checking…</span></div>
+          <div class="data-health-grid">
+            <div><span>Health findings</span><strong id="dataHealthIssues">0</strong></div>
+            <div><span>Products</span><strong id="dataHealthProducts">0</strong></div>
+            <div><span>Sales</span><strong id="dataHealthSales">0</strong></div>
+            <div><span>Last cloud refresh</span><strong id="lastCloudRefresh">Not yet</strong></div>
+            <div><span>Image storage</span><strong id="imageStorageStatus">Not tested</strong></div>
+          </div>
+          <div class="data-health-details" id="dataHealthDetails"></div>
+          <div class="data-reliability-actions"><button class="btn" type="button" id="testImageStorageBtn">Test Image Storage</button><button class="btn" type="button" id="refreshCloudBtn">↻ Refresh Cloud Data</button><button class="btn primary" type="button" id="exportBackupBtn">Export Backup</button></div>
+        </div>
+        <div class="card release-readiness-card" id="releaseReadinessCard">
+          <div class="release-readiness-head">
+            <div><h3>Release Readiness</h3><p>Run a non-destructive production preflight before hosting ShelfSense for real store users.</p></div>
+            <span class="release-status-pill" id="releaseReadinessStatus">Not checked</span>
+          </div>
+          <div class="release-meta-grid">
+            <div><span>Build</span><strong id="releaseBuildVersion">Phase 7 RC</strong></div>
+            <div><span>Environment</span><strong id="releaseEnvironment">—</strong></div>
+            <div><span>Signed-in role</span><strong id="releaseRole">—</strong></div>
+            <div><span>Last preflight</span><strong id="releaseLastChecked">Not yet</strong></div>
+          </div>
+          <div class="release-check-list" id="releaseCheckList"><div class="release-check-empty">Run the release check when you are signed in with a real Store Owner or Admin account.</div></div>
+          <div class="release-readiness-actions"><button class="btn" type="button" id="copyReleaseChecklistBtn">Copy Deployment Checklist</button><button class="btn primary" type="button" id="runReleaseCheckBtn">Run Release Check</button></div>
+        </div>
+        <div class="settings-logout-row"><button class="btn danger" id="logoutBtn">Logout</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+
+<div class="profile-popover" id="profilePopover" role="dialog" aria-modal="false" aria-labelledby="profilePopoverTitle" aria-hidden="true">
+  <div class="profile-popover-head">
+    <strong id="profilePopoverTitle">Profile</strong>
+    <button class="profile-popover-close" id="closeProfilePopover" type="button" aria-label="Close profile">✕</button>
+  </div>
+  <div class="profile-popover-body">
+    <div class="profile-summary">
+      <div class="profile-avatar-large" id="profilePopoverAvatar">SO</div>
+      <div class="profile-summary-name" id="profilePopoverName">Nirmal Retail Store</div>
+      <span class="profile-role-badge" id="profilePopoverRole">Store Owner</span>
+    </div>
+    <div class="profile-info">
+      <div class="profile-info-row"><span class="profile-info-label">Email</span><span class="profile-info-value" id="profilePopoverEmail">owner@catbalogan.store</span></div>
+      <div class="profile-info-row"><span class="profile-info-label">Store</span><span class="profile-info-value" id="profilePopoverStore">Nirmal Retail Store</span></div>
+      <div class="profile-info-row"><span class="profile-info-label">Location</span><span class="profile-info-value" id="profilePopoverLocation">Catbalogan City, Samar</span></div>
+    </div>
+    <div class="profile-actions">
+      <button class="btn primary" type="button" id="editProfileBtn">Edit Profile</button>
+      <button class="btn secondary" type="button" id="changePasswordBtn">Change Password</button>
+      <button class="btn linklike" type="button" id="manageStoreSettingsBtn">Manage Store Settings</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editProfileModal" aria-hidden="true">
+  <div class="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="editProfileTitle">Edit Profile</div>
+      <button class="modal-close" type="button" id="closeEditProfileModal" aria-label="Close Edit Profile">✕</button>
+    </div>
+    <form id="editProfileForm" novalidate>
+      <div class="modal-body">
+        <div class="profile-photo-editor" id="profilePhotoEditor">
+          <div class="profile-photo-preview" id="profilePhotoPreview" aria-label="Profile photo preview">SO</div>
+          <div class="profile-photo-controls">
+            <label class="btn secondary" for="profilePhotoInput" id="changePhotoLabel">Change Photo</label>
+            <button class="btn profile-photo-remove" type="button" id="removePhotoBtn" disabled aria-disabled="true">Remove Photo</button>
+          </div>
+          <input class="profile-photo-input" id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="profile-photo-error" id="profilePhotoError"></div>
+        </div>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="profileFullName">Full Name *</label>
+            <input id="profileFullName" name="fullName" autocomplete="name">
+            <div class="profile-inline-error" id="profileNameError"></div>
+          </div>
+          <div class="field full">
+            <label for="profileEmail">Email *</label>
+            <input id="profileEmail" name="email" type="email" autocomplete="email">
+            <div class="profile-inline-error" id="profileEmailError"></div>
+          </div>
+          <div class="field full">
+            <label for="profileRole">Role</label>
+            <input id="profileRole" class="profile-readonly" readonly aria-readonly="true">
+          </div>
+        </div>
+        <button class="profile-shortcut" id="editStoreShortcut" type="button">Edit Store Information in Settings</button>
+      </div>
+      <div class="modal-foot">
+        <button class="btn secondary" type="button" id="cancelEditProfile">Cancel</button>
+        <button class="btn primary" type="submit" id="saveProfileBtn">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="removeProfilePhotoModal" aria-hidden="true">
+  <div class="modal remove-photo-modal" role="dialog" aria-modal="true" aria-labelledby="removeProfilePhotoTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="removeProfilePhotoTitle">Remove profile photo?</div>
+      <button class="modal-close" type="button" id="closeRemoveProfilePhotoModal" aria-label="Close remove photo confirmation">✕</button>
+    </div>
+    <div class="modal-body"><p>Are you sure you want to remove your profile photo?</p></div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" id="cancelRemoveProfilePhoto">Cancel</button>
+      <button class="btn danger" type="button" id="confirmRemoveProfilePhoto">Remove</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="changePasswordModal" aria-hidden="true">
+  <div class="modal profile-modal change-password-modal" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="changePasswordTitle">Change Password</div>
+      <button class="modal-close" type="button" id="closeChangePasswordModal" aria-label="Close Change Password">✕</button>
+    </div>
+    <form id="changePasswordForm" novalidate>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="currentPassword">Current Password *</label>
+            <div class="password-wrap">
+              <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" placeholder="Enter current password">
+              <button class="password-toggle" type="button" data-profile-password-toggle="#currentPassword" aria-label="Show password">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </button>
+            </div>
+            <div class="profile-inline-error" id="currentPasswordError"></div>
+          </div>
+          <div class="field full">
+            <label for="newPassword">New Password *</label>
+            <div class="password-wrap">
+              <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" placeholder="Enter new password">
+              <button class="password-toggle" type="button" data-profile-password-toggle="#newPassword" aria-label="Show password">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </button>
+            </div>
+            <div class="change-password-note">Use at least 8 characters with a letter and a number.</div>
+            <div class="profile-inline-error" id="newPasswordError"></div>
+          </div>
+          <div class="field full">
+            <label for="confirmNewPassword">Confirm New Password *</label>
+            <div class="password-wrap">
+              <input id="confirmNewPassword" name="confirmNewPassword" type="password" autocomplete="new-password" placeholder="Re-enter new password">
+              <button class="password-toggle" type="button" data-profile-password-toggle="#confirmNewPassword" aria-label="Show password">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </button>
+            </div>
+            <div class="profile-inline-error" id="confirmNewPasswordError"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn secondary" type="button" id="cancelChangePassword">Cancel</button>
+        <button class="btn primary" type="submit" id="updatePasswordBtn">Update Password</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="notification-panel" id="notificationPanel"><div class="notif-head"><strong>Notifications</strong><div class="notif-actions"><button class="link-btn" id="markReadBtn">✓ Mark all read</button><button class="link-btn" id="clearNotifBtn">Clear</button></div></div><div class="notif-scroll" id="notifScroll"></div></div>
+
+<div class="modal-backdrop" id="clearNotificationsModal" aria-hidden="true">
+  <div class="modal clear-notifications-modal" role="dialog" aria-modal="true" aria-labelledby="clearNotificationsTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="clearNotificationsTitle">Clear all notifications?</div>
+      <button class="modal-close" type="button" id="closeClearNotificationsModal" aria-label="Close clear notifications confirmation">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Are you sure you want to clear all notifications?</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" id="cancelClearNotificationsBtn">No</button>
+      <button class="btn confirm-clear-notifications" type="button" id="confirmClearNotificationsBtn">Yes</button>
+    </div>
+  </div>
+</div>
+
+
+
+<div class="modal-backdrop" id="productScannerModal" aria-hidden="true">
+  <div class="modal scanner-modal" role="dialog" aria-modal="true" aria-labelledby="productScannerTitle">
+    <div class="modal-head"><div class="modal-title" id="productScannerTitle">Scan Product</div><button class="modal-close" type="button" id="closeProductScannerBtn" aria-label="Close product scanner">✕</button></div>
+    <div class="scanner-body">
+      <p class="scanner-copy">Point your camera at the product. ShelfSense will try barcode, visible-text recognition when supported, and saved-product-photo matching.</p>
+      <div class="scanner-camera" id="scannerCamera"><video id="scannerVideo" playsinline muted></video><canvas id="scannerCanvas"></canvas><div class="scanner-frame" aria-hidden="true"></div></div>
+      <div class="scanner-status" id="scannerStatus">Starting camera…</div>
+      <div class="scanner-actions"><button class="btn primary" type="button" id="captureProductScanBtn">Scan / Capture</button><button class="btn" type="button" id="cancelProductScanBtn">Cancel</button></div>
+      <div class="scanner-result" id="scannerResult"></div>
+      <div class="scanner-empty" id="scannerEmpty"><strong>We couldn't confidently identify this product.</strong><div style="margin-top:5px">Try scanning again or continue with manual search.</div><div class="scanner-result-buttons"><button class="btn" type="button" id="scanAgainBtn">Scan Again</button><button class="btn primary" type="button" id="manualSearchBtn">Search Manually</button></div></div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="barcodeScannerModal" aria-hidden="true">
+  <div class="modal barcode-scanner-modal" role="dialog" aria-modal="true" aria-labelledby="barcodeScannerTitle">
+    <div class="modal-head"><div class="modal-title" id="barcodeScannerTitle">Scan Barcode</div><button class="modal-close" type="button" id="closeBarcodeScannerBtn" aria-label="Close barcode scanner">✕</button></div>
+    <div class="modal-body">
+      <p class="barcode-scanner-copy">Point the camera at the product barcode.</p>
+      <div class="barcode-camera"><video id="barcodeScannerVideo" playsinline muted></video><canvas id="barcodeScannerCanvas"></canvas><div class="barcode-frame" aria-hidden="true"></div></div>
+      <div class="barcode-scanner-status" id="barcodeScannerStatus">Starting camera…</div>
+      <div class="barcode-scanner-actions"><button class="btn" type="button" id="cancelBarcodeScannerBtn">Cancel</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="duplicateBarcodeModal" aria-hidden="true">
+  <div class="modal duplicate-barcode-modal" role="dialog" aria-modal="true" aria-labelledby="duplicateBarcodeTitle">
+    <div class="modal-head"><div class="modal-title" id="duplicateBarcodeTitle">Barcode already in use</div><button class="modal-close" type="button" id="closeDuplicateBarcodeBtn" aria-label="Close duplicate barcode dialog">✕</button></div>
+    <div class="modal-body"><p>This barcode is already assigned to:</p><div class="duplicate-barcode-product" id="duplicateBarcodeProductName"></div></div>
+    <div class="modal-foot"><button class="btn" type="button" id="changeBarcodeBtn">Change Barcode</button><button class="btn primary" type="button" id="viewDuplicateBarcodeProductBtn">View Product</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="productModal"><div class="modal"><div class="modal-head"><div class="modal-title" id="productModalTitle">Add Product</div><button class="modal-close" data-close="#productModal">✕</button></div><form id="productForm"><div class="modal-body"><div class="form-grid"><div class="field full product-name-photo-field"><label>Product Name *</label><div class="product-name-photo-row"><input name="name" required placeholder="e.g. Lucky Me Pancit Canton"><div class="product-photo-anchor" id="productPhotoPicker"><button class="product-image-button" id="productPhotoPreview" type="button" aria-label="Add product photo" title="Add product photo"><span class="product-image-camera" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 5 13 3h-2L9.5 5H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3h-3.5Z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></span></button><div class="product-photo-menu" id="productPhotoMenu" hidden><button type="button" class="product-photo-menu-item" id="viewProductPhotoBtn" hidden><span class="product-photo-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></span>View Photo</button><button type="button" class="product-photo-menu-item" id="changeProductPhotoBtn" hidden><span class="product-photo-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 5 13 3h-2L9.5 5H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3h-3.5Z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></span>Change Photo</button><div class="product-photo-menu-divider" id="productPhotoMenuDivider" hidden></div><button type="button" class="product-photo-menu-item danger" id="removeProductPhotoBtn" hidden><span class="product-photo-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v5M14 11v5"></path></svg></span>Remove Photo</button></div></div></div><div class="product-photo-error" id="productPhotoError" role="alert"></div><input class="product-photo-input" id="productCameraInput" type="file" accept="image/*" capture="environment"><input class="product-photo-input" id="productPhotoInput" type="file" accept="image/jpeg,image/png,image/webp"></div><div class="field"><label>Quantity *</label><input name="quantity" type="number" min="0" required value="0"></div><div class="field"><label>Minimum Stock Level</label><input name="minQuantity" type="number" min="0" required value="5"></div><div class="price-barcode-grid"><div class="field"><label>Selling Price (₱) *</label><input name="price" type="number" min="0" step="0.01" required placeholder="0.00"></div><div class="field"><label>Cost Price (₱) *</label><input name="cost" type="number" min="0" step="0.01" required placeholder="0.00"></div><div class="field barcode-field"><label>Barcode Number</label><div class="barcode-input-wrap"><input name="barcode" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 4807770123456"><button class="barcode-scan-btn" id="scanBarcodeFieldBtn" type="button" aria-label="Scan barcode" title="Scan barcode"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3"></path><path d="M16 3h3a2 2 0 0 1 2 2v3"></path><path d="M21 16v3a2 2 0 0 1-2 2h-3"></path><path d="M8 21H5a2 2 0 0 1-2-2v-3"></path><path d="M6 12h12"></path></svg></button></div></div></div><div class="field"><label>Expiration Date *</label><input name="expirationDate" type="date" required></div><div class="field"><label>Category *</label><select name="category" required><option value="">Select category</option><option>Beverages</option><option>Snacks</option><option>Canned Goods</option><option>Dairy</option><option>Bread</option><option>Frozen Goods</option><option>Personal Care</option><option>Household</option></select></div></div></div><div class="modal-foot"><button class="btn primary" type="submit">Add Product</button></div></form></div></div>
+
+
+<div class="modal-backdrop product-photo-choice-backdrop" id="productPhotoChoiceModal" aria-hidden="true">
+  <div class="modal product-photo-choice-modal" role="dialog" aria-modal="true" aria-labelledby="productPhotoChoiceTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="productPhotoChoiceTitle">Change Product Photo</div>
+      <button class="modal-close" type="button" id="closeProductPhotoChoiceModal" aria-label="Close photo choices">✕</button>
+    </div>
+    <div class="modal-body product-photo-choice-body">
+      <button class="product-photo-choice-btn" type="button" id="takeProductPhotoChoice"><span class="product-photo-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 5 13 3h-2L9.5 5H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3h-3.5Z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></span><span>Take Photo</span></button>
+      <button class="product-photo-choice-btn" type="button" id="chooseProductPhotoChoice"><span class="product-photo-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg></span><span>Choose from Library</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="removeProductPhotoModal" aria-hidden="true">
+  <div class="modal product-photo-remove-modal" role="dialog" aria-modal="true" aria-labelledby="removeProductPhotoTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="removeProductPhotoTitle">Remove product photo?</div>
+      <button class="modal-close" type="button" id="closeRemoveProductPhotoModal" aria-label="Close remove photo confirmation">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Are you sure you want to remove this product photo?</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" id="cancelRemoveProductPhotoBtn">Cancel</button>
+      <button class="btn product-photo-remove-confirm" type="button" id="confirmRemoveProductPhotoBtn">Remove</button>
+    </div>
+  </div>
+</div>
+
+
+
+<div class="modal-backdrop" id="deleteProductModal" aria-hidden="true">
+  <div class="modal product-delete-modal" role="dialog" aria-modal="true" aria-labelledby="deleteProductTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="deleteProductTitle">Delete this product?</div>
+      <button class="modal-close" type="button" id="closeDeleteProductModal" aria-label="Close delete product confirmation">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Are you sure you want to delete <span class="product-delete-name" id="deleteProductName">this product</span>?</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" id="cancelDeleteProductBtn">No</button>
+      <button class="btn confirm-delete" type="button" id="confirmDeleteProductBtn">Yes</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="folderModal"><div class="modal" style="width:min(520px,94vw)"><div class="modal-head"><div class="modal-title">Create Folder</div><button class="modal-close" data-close="#folderModal">✕</button></div><form id="folderForm"><div class="modal-body"><div class="field"><label>Folder Name *</label><input name="folderName" required placeholder="e.g. Beverages" style="width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px"></div><div class="muted" style="margin-top:12px">Choose an icon</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px" id="folderIcons"><button type="button" class="chip active">📦</button><button type="button" class="chip">🥤</button><button type="button" class="chip">🍪</button><button type="button" class="chip">🥫</button><button type="button" class="chip">🧀</button><button type="button" class="chip">🥖</button><button type="button" class="chip">🧴</button></div></div><div class="modal-foot"><button class="btn primary" type="submit">Save</button></div></form></div></div>
+
+
+<div class="modal-backdrop" id="recordSaleModal" aria-hidden="true">
+  <div class="modal sale-modal" role="dialog" aria-modal="true" aria-labelledby="recordSaleTitle">
+    <div class="modal-head"><div class="modal-title" id="recordSaleTitle">Record Sale</div><button class="modal-close" type="button" id="closeRecordSaleModal" aria-label="Close record sale">✕</button></div>
+    <form id="recordSaleForm" novalidate>
+      <div class="modal-body">
+        <div class="sale-meta-grid">
+          <div class="field"><label for="saleDate">Sale Date</label><input id="saleDate" name="saleDate" type="date" required></div>
+          <div class="field"><label for="saleNote">Reference / Note</label><input id="saleNote" name="saleNote" placeholder="Optional receipt or note"></div>
+        </div>
+        <div class="sale-items-head"><strong>Products</strong><button class="btn small" type="button" id="addSaleItemBtn">＋ Add Item</button></div>
+        <div class="sale-items" id="saleItems"></div>
+        <div class="sale-form-error" id="saleFormError" role="alert"></div>
+        <div class="sale-total-row"><span>Total</span><strong id="saleGrandTotal">₱0.00</strong></div>
+      </div>
+      <div class="modal-foot sale-modal-foot"><button class="btn secondary" type="button" id="cancelRecordSaleBtn">Cancel</button><button class="btn primary" type="submit" id="submitRecordSaleBtn">Complete Sale</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="restockModal" aria-hidden="true">
+  <div class="modal restock-modal" role="dialog" aria-modal="true" aria-labelledby="restockTitle">
+    <div class="modal-head"><div class="modal-title" id="restockTitle">Restock Product</div><button class="modal-close" type="button" id="closeRestockModal" aria-label="Close restock">✕</button></div>
+    <form id="restockForm" novalidate>
+      <div class="modal-body">
+        <div class="restock-product-card"><strong id="restockProductName">Product</strong><span id="restockCurrentStock">Current stock: 0</span></div>
+        <div class="form-grid">
+          <div class="field"><label for="restockQuantity">Quantity to Add</label><input id="restockQuantity" name="quantity" type="number" min="1" step="1" required placeholder="0"></div>
+          <div class="field"><label for="restockDate">Restock Date</label><input id="restockDate" name="date" type="date" required></div>
+          <div class="field full"><label for="restockReference">Reference / Note</label><input id="restockReference" name="note" placeholder="Optional supplier or delivery note"></div>
+        </div>
+        <div class="sale-form-error" id="restockFormError" role="alert"></div>
+      </div>
+      <div class="modal-foot sale-modal-foot"><button class="btn secondary" type="button" id="cancelRestockBtn">Cancel</button><button class="btn primary" type="submit" id="submitRestockBtn">Add Stock</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="stockAdjustmentModal" aria-hidden="true">
+  <div class="modal stock-adjustment-modal" role="dialog" aria-modal="true" aria-labelledby="stockAdjustmentTitle">
+    <div class="modal-head"><div class="modal-title" id="stockAdjustmentTitle">Adjust Inventory</div><button class="modal-close" type="button" id="closeStockAdjustmentModal" aria-label="Close inventory adjustment">✕</button></div>
+    <form id="stockAdjustmentForm" novalidate>
+      <div class="modal-body">
+        <div class="restock-product-card"><strong id="adjustmentProductName">Product</strong><span id="adjustmentCurrentStock">Current stock: 0</span></div>
+        <div class="form-grid">
+          <div class="field"><label for="adjustmentType">Adjustment Type</label><select id="adjustmentType" name="type" required><option value="damaged">Damaged stock</option><option value="expired">Expired stock</option><option value="shrinkage">Lost / shrinkage</option><option value="count">Physical count correction</option></select></div>
+          <div class="field"><label for="adjustmentDate">Adjustment Date</label><input id="adjustmentDate" name="date" type="date" required></div>
+          <div class="field full"><label for="adjustmentQuantity" id="adjustmentQuantityLabel">Quantity to Remove</label><input id="adjustmentQuantity" name="quantity" type="number" min="1" step="1" required placeholder="0"><div class="employee-form-note" id="adjustmentQuantityHelp">The quantity will be deducted from sellable stock.</div></div>
+          <div class="field full"><label for="adjustmentReason">Reason *</label><textarea id="adjustmentReason" name="reason" rows="3" required minlength="4" placeholder="Explain why this stock is being adjusted"></textarea></div>
+          <div class="field full"><label for="adjustmentReference">Reference</label><input id="adjustmentReference" name="reference" placeholder="Optional incident, count sheet, or disposal reference"></div>
+        </div>
+        <div class="adjustment-preview" id="adjustmentPreview" aria-live="polite"></div>
+        <div class="sale-form-error" id="stockAdjustmentFormError" role="alert"></div>
+      </div>
+      <div class="modal-foot sale-modal-foot"><button class="btn secondary" type="button" id="cancelStockAdjustmentBtn">Cancel</button><button class="btn primary" type="submit" id="submitStockAdjustmentBtn">Save Adjustment</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="stockHistoryModal" aria-hidden="true">
+  <div class="modal stock-history-modal" role="dialog" aria-modal="true" aria-labelledby="stockHistoryTitle">
+    <div class="modal-head"><div><div class="modal-title" id="stockHistoryTitle">Stock Activity</div><div class="muted stock-history-subtitle" id="stockHistorySubtitle">Audit trail for inventory quantity changes</div></div><button class="modal-close" type="button" id="closeStockHistoryModal" aria-label="Close stock activity">✕</button></div>
+    <div class="modal-body">
+      <div class="stock-history-summary">
+        <div class="stock-history-kpi"><span>Movements</span><strong id="stockHistoryMovementCount">0</strong></div>
+        <div class="stock-history-kpi"><span>Units Added</span><strong id="stockHistoryUnitsAdded">0</strong></div>
+        <div class="stock-history-kpi"><span>Units Removed</span><strong id="stockHistoryUnitsRemoved">0</strong></div>
+        <div class="stock-history-kpi"><span>Last Activity</span><strong id="stockHistoryLastActivity">—</strong></div>
+      </div>
+      <div class="filters-row stock-history-filters">
+        <label class="page-search">⌕<input id="stockHistorySearch" placeholder="Search product, user, reason..." /></label>
+        <select class="input" id="stockHistoryProduct" aria-label="Filter stock activity by product"><option value="">All products</option></select>
+        <select class="input" id="stockHistoryType" aria-label="Filter stock activity by type"><option value="">All activity</option><option value="sale">Sale</option><option value="restock">Restock</option><option value="opening_stock">Opening stock</option><option value="adjustment">Adjustment</option><option value="sale_void">Sale cancelled</option></select>
+        <input class="input" type="date" id="stockHistoryDateFrom" aria-label="Stock activity date from">
+        <input class="input" type="date" id="stockHistoryDateTo" aria-label="Stock activity date to">
+        <button class="btn small" type="button" id="clearStockHistoryFiltersBtn">Clear</button>
+      </div>
+      <div class="table-wrap stock-history-table-wrap"><table class="table"><thead><tr><th>Date</th><th>Product</th><th>Activity</th><th>Change</th><th>Stock</th><th>User</th><th>Reason / Reference</th></tr></thead><tbody id="stockHistoryTable"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="addEmployeeModal" aria-hidden="true">
+  <div class="modal employee-modal" role="dialog" aria-modal="true" aria-labelledby="addEmployeeTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="addEmployeeTitle">Add Employee</div>
+      <button class="modal-close" type="button" id="closeEmployeeModal" aria-label="Close Add Employee">✕</button>
+    </div>
+    <form id="addEmployeeForm" novalidate>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field full" data-employee-field="fullName">
+            <label for="employeeFullName">Full Name</label>
+            <input id="employeeFullName" name="fullName" autocomplete="name" placeholder="e.g. Maria Santos">
+            <div class="field-error" data-error-for="fullName"></div>
+          </div>
+
+          <div class="field full" data-employee-field="email">
+            <label for="employeeEmail">Email</label>
+            <input id="employeeEmail" name="email" type="email" autocomplete="email" placeholder="e.g. maria@example.com">
+            <div class="field-error" data-error-for="email"></div>
+          </div>
+
+          <div class="field" data-employee-field="role">
+            <label for="employeeRole">Role</label>
+            <select id="employeeRole" name="role">
+              <option value="Employee" selected>Employee</option>
+              <option value="Manager">Manager</option>
+            </select>
+            <div class="field-error" data-error-for="role"></div>
+          </div>
+
+          <div class="field" data-employee-field="status">
+            <label for="employeeStatus">Status</label>
+            <select id="employeeStatus" name="status">
+              <option value="Active" selected>Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+            <div class="field-error" data-error-for="status"></div>
+          </div>
+
+          <div class="field" data-employee-field="password">
+            <label for="employeePassword">Password</label>
+            <div class="password-wrap">
+              <input id="employeePassword" name="password" type="password" autocomplete="new-password" placeholder="Enter temporary password">
+              <button class="password-toggle" type="button" data-password-toggle="#employeePassword" aria-label="Show password" title="Show password">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </button>
+            </div>
+            <div class="employee-form-note">Use at least 8 characters with a letter and a number.</div>
+            <div class="field-error" data-error-for="password"></div>
+          </div>
+
+          <div class="field" data-employee-field="confirmPassword">
+            <label for="employeeConfirmPassword">Confirm Password</label>
+            <div class="password-wrap">
+              <input id="employeeConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter password">
+              <button class="password-toggle" type="button" data-password-toggle="#employeeConfirmPassword" aria-label="Show password" title="Show password">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </button>
+            </div>
+            <div class="field-error" data-error-for="confirmPassword"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn secondary" type="button" id="cancelEmployeeBtn">Cancel</button>
+        <button class="btn primary" type="submit" id="submitEmployeeBtn">Add Employee</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<div class="modal-backdrop" id="removeUserModal" aria-hidden="true">
+  <div class="modal remove-user-modal" role="dialog" aria-modal="true" aria-labelledby="removeUserTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="removeUserTitle">Remove this user?</div>
+      <button class="modal-close" type="button" id="closeRemoveUserModal" aria-label="Close remove user confirmation">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Are you sure you want to remove this user?</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" id="cancelRemoveUserBtn">No</button>
+      <button class="btn confirm-remove" type="button" id="confirmRemoveUserBtn">Yes</button>
+    </div>
+  </div>
+</div>
+
+<div class="user-action-menu" id="userActionMenu" aria-hidden="true">
+  <button class="user-action-option" type="button" id="editUserAction">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+    <span>Edit</span>
+  </button>
+  <button class="user-action-option remove" type="button" id="removeUserAction">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+    <span>Remove</span>
+  </button>
+</div>
+
+<div class="modal-backdrop" id="detailModal"><div class="modal"><div class="modal-head"><div class="modal-title" id="detailTitle">Details</div><button class="modal-close" data-close="#detailModal">✕</button></div><div class="modal-body" id="detailBody"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="login-screen" id="loginScreen">
+  <div class="login-card" id="authCard">
+    <div class="login-brand">
+      <div class="brandmark" style="width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+        <img src="/assets/shelfsense-logo.jpg" alt="ShelfSense logo" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+      </div>
+      <div><strong style="font-size:20px">ShelfSense</strong><div class="muted">Inventory Management</div></div>
+    </div>
+    <div class="auth-pane active" id="signInPane">
+      <h2>Welcome back</h2><p>Sign in to continue to your store dashboard.</p>
+      <form id="loginForm" novalidate>
+        <div class="field auth-field" data-auth-field="loginEmail"><label>Email</label><input id="loginEmail" value="" type="email" autocomplete="email"><div class="auth-error" data-auth-error="loginEmail"></div></div>
+        <div class="field auth-field" data-auth-field="loginPassword"><label>Password</label><div class="password-wrap"><input id="loginPassword" value="" type="password" autocomplete="current-password"><button class="password-toggle auth-password-toggle" type="button" data-auth-password="#loginPassword" aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><div class="auth-error" data-auth-error="loginPassword"></div></div>
+        <button class="btn primary" id="signInSubmitBtn" type="submit">Sign in</button>
+      </form>
+      <div class="auth-switch" id="signupPrompt">Don't have an account? <button type="button" class="auth-link" id="showSignupBtn">Create account</button></div>
+    </div>
+    <div class="auth-pane" id="signUpPane" aria-hidden="true">
+  <h2>Create your account</h2><p>Set up your ShelfSense store account.</p>
+  <form id="signupForm" novalidate>
+    <div class="field auth-field" data-auth-field="signupFullName"><label>Full Name</label><input id="signupFullName" name="fullName" type="text" autocomplete="name" placeholder="e.g. Juan Dela Cruz"><div class="auth-error" data-auth-error="signupFullName"></div></div>
+    <div class="field auth-field" data-auth-field="signupStoreName"><label>Store Name</label><input id="signupStoreName" name="storeName" type="text" autocomplete="organization" placeholder="e.g. Nirmal Retail Store"><div class="auth-error" data-auth-error="signupStoreName"></div></div>
+    
+    <!-- Store Location Field (Matched to Reference Design with precise icon inside input) -->
+    <div class="field auth-field" data-auth-field="signupStoreLocation">
+      <label>Store Location</label>
+      <div style="position: relative; display: flex; align-items: center;">
+        
+        <!-- Input field: padded on the right so text doesn't flow underneath the icon -->
+        <input id="signupStoreLocation" name="storeLocation" type="text" placeholder="e.g. Catbalogan City, Samar" required autocomplete="off" readonly style="width: 100%; padding-right: 42px; cursor: pointer;" onclick="document.getElementById('openMapModalBtn').click()">
+        
+        <!-- The location pin icon placed inside the exact spot you circled -->
+        <button type="button" id="openMapModalBtn" style="position: absolute; right: 10px; background: transparent; border: none; padding: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748b;" aria-label="Open Map Picker" title="Select store location on map">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; pointer-events: none;">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"></path>
+            <circle cx="12" cy="9" r="2.5"></circle>
+          </svg>
+        </button>
+        
+      </div>
+      <div class="auth-error" data-auth-error="signupStoreLocation"></div>
+    </div>
+
+    <div class="field auth-field" data-auth-field="signupEmail"><label>Email</label><input id="signupEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com"><div class="auth-error" data-auth-error="signupEmail"></div></div>
+    <div class="field auth-field" data-auth-field="signupPassword"><label>Password</label><div class="password-wrap"><input id="signupPassword" name="password" type="password" autocomplete="new-password" placeholder="Create a password"><button class="password-toggle auth-password-toggle" type="button" data-auth-password="#signupPassword" aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><div class="auth-hint">Use at least 8 characters with a letter and a number.</div><div class="auth-error" data-auth-error="signupPassword"></div></div>
+    <div class="field auth-field" data-auth-field="signupConfirmPassword"><label>Confirm Password</label><div class="password-wrap"><input id="signupConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter your password"><button class="password-toggle auth-password-toggle" type="button" data-auth-password="#signupConfirmPassword" aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><div class="auth-error" data-auth-error="signupConfirmPassword"></div></div>
+    <button class="btn primary" id="createAccountBtn" type="submit">Create Account</button>
+  </form>
+  <div class="auth-switch">Already have an account? <button type="button" class="auth-link" id="showSigninBtn">Sign in</button></div>
+</div>
+  </div>
+</div>
+<!-- Email Verification Modal -->
+<div id="verificationModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center;">
+  <div style="background:#0f272d; padding:32px; border-radius:16px; width:100%; max-width:440px; color:#fff; text-align:center; border:1px solid #1e3a40; box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">
+    <div style="font-size:48px; margin-bottom:16px;">✉️</div>
+    <h2 style="font-size:22px; font-weight:bold; margin-bottom:8px;">Verify Your Email</h2>
+    <p style="color:#94a3b8; font-size:14px; line-height:1.5; margin-bottom:24px;">
+      We've sent a verification link to <span id="verifyEmailTarget" style="color:#38bdf8; font-weight:600;">your email</span>. Please check your inbox and click the link to activate your ShelfSense account.
+    </p>
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <button id="checkVerificationBtn" style="background:#0ea5e9; color:#fff; padding:12px; border-radius:8px; font-weight:600; border:none; cursor:pointer; font-size:15px;">I've Verified, Continue</button>
+      <button id="resendEmailBtn" style="background:transparent; color:#94a3b8; padding:8px; border:none; cursor:pointer; font-size:13px; text-decoration:underline;">Resend Verification Email</button>
+      <button id="verificationSignOutBtn" style="background:transparent; color:#cbd5e1; padding:8px; border:1px solid #334155; border-radius:8px; cursor:pointer; font-size:13px;">Back to sign in</button>
+    </div>
+  </div>
+</div>
+
+<!-- Store Location Map Modal -->
+<div id="mapModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center;">
+  <div style="background:#0f272d; padding:24px; border-radius:16px; width:100%; max-width:600px; color:#fff; border:1px solid #1e3a40; box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="font-size:18px; font-weight:bold; margin:0;">Select Store Location</h3>
+      <button type="button" id="closeMapModalBtn" style="background:none; border:none; color:#94a3b8; font-size:20px; cursor:pointer;">✕</button>
+    </div>
+    <div style="margin-bottom:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <button type="button" id="useCurrentLocationBtn" style="background:#0284c7; color:#fff; border:none; padding:8px 12px; border-radius:6px; font-size:13px; cursor:pointer; font-weight:600;">📍 Use My Current Location</button>
+      <span id="mapStatusText" style="font-size:12px; color:#94a3b8;">Click map to pinpoint or use current location</span>
+    </div>
+    <div id="storeMapPicker" style="height: 350px; width: 100%; border-radius: 8px; border: 1px solid #1e3a40; margin-bottom: 16px; z-index: 1;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:10px;">
+      <button type="button" id="confirmMapLocationBtn" style="background:#10b981; color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;">Confirm Location</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./js/shelfsense.js"></script>
+</body></html>

@@ -1,0 +1,14 @@
+legacy/
+docs/
+tests/
+data/
+vendor/
+.vscode/
+preview-location.html
+server.mjs
+firestore.rules
+firebase.json
+.firebaserc.example
+.env.example
+README.md
+supabase/
